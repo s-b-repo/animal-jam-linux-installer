@@ -1,0 +1,10 @@
+# Downloaded game payloads / installers (never commit game files)
+*.7z
+*.exe
+download/
+
+# Wine prefix / local build artifacts
+prefix/
+ipv4-force.so
+*.log
+.animal-jam-version

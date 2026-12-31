@@ -1,0 +1,46 @@
+name: Animal Jam
+slug: animal-jam
+game_slug: animal-jam
+arch: win64
+runner: wine
+version: win64_128.1.11_2590
+license: proprietary
+description: Animal Jam (Play Wild) for Linux via Wine - unofficial installer.
+notes: |-
+  Unofficial. The official Animal Jam desktop apps are Windows/Mac only.
+  This installer extracts WildWorks' official Windows payload (resolved from
+  https://ajpw-download.animaljam.com/desktop/win64/launcher.ini when the
+  script installer in this repo is used) into a Wine prefix.
+
+  IPv6 quirk: some Wine/Proton users get a "connect device to internet"
+  prompt with IPv6 enabled (see ProtonDB for Animal Jam). This installer
+  builds ipv4-force.so from this repo and loads it only for the game
+  (system.env LD_PRELOAD) so getaddrinfo prefers IPv4. Explicit IPv6
+  requests are still honoured. No system-wide network change is made.
+
+  The payload URL below is pinned to version win64_128.1.11_2590; when
+  WildWorks rotates it, update the version + payload URL, or use
+  install-animal-jam.sh which resolves the current URL automatically.
+installer:
+  - task:
+      name: create_prefix
+      description: Creating Wine prefix
+      args:
+        prefix: $GAMEDIR
+        arch: win64
+  - extract:
+      file: payload
+      dst: $GAMEDIR/drive_c/users/$USER/AppData/Local/Programs/WildWorks/Animal Jam
+  - execute:
+      command: 'if command -v gcc >/dev/null 2>&1 && [ -f "$CACHE/ipv4-force.c" ]; then gcc -shared -fPIC -o "$GAMEDIR/ipv4-force.so" "$CACHE/ipv4-force.c" -ldl || true; fi'
+files:
+  - payload: https://ajpw-download.animaljam.com/desktop/win64/f5f9be3e4a2d35be7d400417af13edda53705048b7bad1277a1b95c13915fae2.7z
+  - shim_src: https://raw.githubusercontent.com/s-b-repo/animal-jam-linux-installer/main/ipv4-force.c
+game:
+  exe: drive_c/users/$USER/AppData/Local/Programs/WildWorks/Animal Jam/build/Play Wild.exe
+  prefix: $GAMEDIR
+  arch: win64
+system:
+  env:
+    WINEARCH: win64
+    LD_PRELOAD: $GAMEDIR/ipv4-force.so
