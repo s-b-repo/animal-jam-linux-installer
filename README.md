@@ -92,6 +92,11 @@ install and sets `LD_PRELOAD` to the compiled shim for the game entry.
   rotates the payload hash in `launcher.ini`, update `version:` and the
   `payload:` URL in the YAML — or just use the script installer above, which
   resolves the current URL automatically.
+- The YAML pins Lutris' `wine-ge-8-26-x86_64` build, which Lutris downloads
+  automatically if you don't already have it. The IPv4 shim source is embedded
+  in the YAML (`write_file`) and compiled with `/usr/bin/gcc` at install time,
+  so no system Wine or network fetch is needed for the shim. Tested against
+  Lutris 0.5.23 on Kali.
 
 ## Troubleshooting
 

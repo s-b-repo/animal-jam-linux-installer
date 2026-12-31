@@ -21,26 +21,55 @@ notes: |-
   The payload URL below is pinned to version win64_128.1.11_2590; when
   WildWorks rotates it, update the version + payload URL, or use
   install-animal-jam.sh which resolves the current URL automatically.
-installer:
-  - task:
-      name: create_prefix
-      description: Creating Wine prefix
-      args:
+script:
+  files:
+    - payload: https://ajpw-download.animaljam.com/desktop/win64/f5f9be3e4a2d35be7d400417af13edda53705048b7bad1277a1b95c13915fae2.7z
+  installer:
+    - task:
+        name: create_prefix
+        description: Creating Wine prefix
         prefix: $GAMEDIR
         arch: win64
-  - extract:
-      file: payload
-      dst: $GAMEDIR/drive_c/users/$USER/AppData/Local/Programs/WildWorks/Animal Jam
-  - execute:
-      command: 'if command -v gcc >/dev/null 2>&1 && [ -f "$CACHE/ipv4-force.c" ]; then gcc -shared -fPIC -o "$GAMEDIR/ipv4-force.so" "$CACHE/ipv4-force.c" -ldl || true; fi'
-files:
-  - payload: https://ajpw-download.animaljam.com/desktop/win64/f5f9be3e4a2d35be7d400417af13edda53705048b7bad1277a1b95c13915fae2.7z
-  - shim_src: https://raw.githubusercontent.com/s-b-repo/animal-jam-linux-installer/main/ipv4-force.c
-game:
-  exe: drive_c/users/$USER/AppData/Local/Programs/WildWorks/Animal Jam/build/Play Wild.exe
-  prefix: $GAMEDIR
-  arch: win64
-system:
-  env:
-    WINEARCH: win64
-    LD_PRELOAD: $GAMEDIR/ipv4-force.so
+    - extract:
+        file: payload
+        nomerge: true
+        dst: $GAMEDIR/drive_c/users/$USER/AppData/Local/Programs/WildWorks/Animal Jam
+    - write_file:
+        file: $GAMEDIR/ipv4-force.c
+        content: |
+          #define _GNU_SOURCE
+          #include <dlfcn.h>
+          #include <netdb.h>
+          #include <sys/socket.h>
+          #include <string.h>
+          #include <errno.h>
+          typedef int (*getaddrinfo_fn)(const char *, const char *, const struct addrinfo *, struct addrinfo **);
+          int getaddrinfo(const char *node, const char *service, const struct addrinfo *hints, struct addrinfo **res) {
+              static getaddrinfo_fn real_fn = NULL;
+              if (!real_fn) real_fn = (getaddrinfo_fn)dlsym(RTLD_NEXT, "getaddrinfo");
+              if (!real_fn) return EAI_SYSTEM;
+              if (hints && hints->ai_family == AF_INET6) return real_fn(node, service, hints, res);
+              if (!hints || hints->ai_family == AF_UNSPEC || hints->ai_family == AF_INET) {
+                  struct addrinfo h4; memset(&h4, 0, sizeof(h4));
+                  if (hints) h4 = *hints;
+                  h4.ai_family = AF_INET;
+                  int rc = real_fn(node, service, &h4, res);
+                  if (rc == 0) return rc;
+              }
+              return real_fn(node, service, hints, res);
+          }
+    - execute:
+        command: 'if [ -x /usr/bin/gcc ]; then /usr/bin/gcc -shared -fPIC -o "$GAMEDIR/ipv4-force.so" "$GAMEDIR/ipv4-force.c" -ldl; elif command -v gcc >/dev/null 2>&1; then gcc -shared -fPIC -o "$GAMEDIR/ipv4-force.so" "$GAMEDIR/ipv4-force.c" -ldl; fi; ls -l "$GAMEDIR/ipv4-force.so" 2>&1 || true'
+  game:
+    exe: drive_c/users/$USER/AppData/Local/Programs/WildWorks/Animal Jam/build/Play Wild.exe
+    prefix: $GAMEDIR
+    arch: win64
+  wine:
+    # Lutris downloads this Wine build automatically if it is not already
+    # installed (the usual lutris.net installer pattern). After installing
+    # you can switch the game to your system Wine in Lutris' settings.
+    version: wine-ge-8-26-x86_64
+  system:
+    env:
+      WINEARCH: win64
+      LD_PRELOAD: $GAMEDIR/ipv4-force.so
